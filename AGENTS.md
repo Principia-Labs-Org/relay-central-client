@@ -1,5 +1,10 @@
 # Working on the Relay Central client
 
+Queue changes on `release/next-production` and publish the client batch when
+the owner approves rollout. Client-only releases use the coverage, packaging
+and integration checks below. A backend batch can pair this client's current
+revision for compatibility testing.
+
 For a major delivery, run `npm run test:coverage` and exercise the installed package
 against the exact Central candidate. The coverage gate requires strictly more
 than 90% for line, branch and function counters. It records the measured client
