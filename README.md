@@ -1,5 +1,7 @@
 # Relay Central client
 
+For public pickup on staging see [guest mode](docs/hosts.md#customer-pickup-in-codex-staging). No organization login is needed.
+
 Use your organization token to configure Relay Central, retrieve records, update the Work Queue and read campaign analytics. The CLI and MCP server discover operation names, arguments and minimum roles from the Central installation you log in to. [Production OpenAPI](https://central.hellocrew.ai/openapi/agent.json)
 
 ## Install and sign in

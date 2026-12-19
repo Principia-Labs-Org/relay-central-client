@@ -8,6 +8,10 @@ import { clearCredentials, loadCredentials, saveCredentials } from '../src/auth.
 
 const help = `Usage: relay-central <command>
 
+  guest inspect URL                    Preview one public pickup menu without signing in
+  guest add URL PUBLICATION_ID         After approval, connect this store in this Codex profile
+  guest remove URL PUBLICATION_ID      Forget only this store connection
+  guest mcp URL PUBLICATION_ID         Serve read_menu and prepare_pickup on stdio
   login [--origin URL] [--token-stdin]  Verify a token and save a local login
   whoami                               Show authenticated organization and role
   logout                               Remove the saved login
@@ -110,6 +114,12 @@ async function main([command, ...args]) {
   if (command === '--version') {
     const { version } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
     return process.stdout.write(version + '\n');
+  }
+  if (command === 'guest') {
+    const { guest } = await import('../src/guest.js');
+    const result = await guest(args);
+    if (result) print(result);
+    return;
   }
   if (command === 'login') return login(args);
   if (command === 'mcp') {

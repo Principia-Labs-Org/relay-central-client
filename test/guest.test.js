@@ -1,0 +1,102 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { createServer } from 'node:http';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { guest } from '../src/guest.js';
+
+test('only a single official store URL or prompt is accepted', async () => {
+  for (const url of ['invalid', 'http://central.hellocrew.ai', 'https://other.example',
+    'https://central.hellocrew.ai@other.example', 'https://central.hellocrew.ai/../foo',
+    'https://central.hellocrew.ai/pickup/a/agent#override', 'https://a https://b']) {
+    await assert.rejects(guest(['inspect', url + '/pickup/shop/agent']), /official/);
+  }
+  await assert.rejects(guest(['add', 'https://central.hellocrew.ai/pickup/shop/agent']), /publication ID/);
+});
+
+test('Codex approval pins one publication and only its two credential-free operations', async t => {
+  let status = 200, calls = 0, response;
+  const id = randomUUID(), other = randomUUID();
+  const entries = new Map();
+  function host(command, key, separator, executable, ...args) {
+    if (command === 'list') return JSON.stringify([...entries.values()]);
+    if (command === 'remove') return entries.delete(key);
+    assert.equal(command, 'add');
+    assert.equal(separator, '--');
+    assert.ok(!entries.has(key));
+    entries.set(key, { name: key, transport: { command: executable, args } });
+  }
+  const server = createServer(async (req, res) => {
+    calls++;
+    assert.equal(req.headers.authorization, undefined);
+    assert.equal(req.headers.cookie, undefined);
+    res.writeHead(status, { 'Content-Type': 'application/json', Location: '/forbidden' });
+    if (req.url.endsWith('/prepare')) {
+      let raw = '';
+      for await (const chunk of req) raw += chunk;
+      assert.deepEqual(JSON.parse(raw), { ...order, publication_id: id });
+      return res.end(JSON.stringify(response));
+    }
+    assert.match(req.url, /^\/api\/guest\/pickup\/(first|second)\/catalog$/);
+    const first = req.url.includes('first');
+    const slug = first ? 'first' : 'second';
+    res.end(JSON.stringify({ name: 'Market', address: slug,
+      publication_id: first ? id : other, menu_url: base + '/pickup/' + slug,
+      prepare_url: base + '/api/guest/pickup/' + slug + '/prepare' }));
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const a = base + '/pickup/first/agent', b = base + '/pickup/second/agent';
+  const run = (...args) => guest(args, host);
+  const data = await run('inspect', 'Check ' + a + ' first');
+  assert.equal(data.publication_id, id);
+  assert.equal(entries.size, 0);
+  await assert.rejects(run('add', a, other), /changed/);
+  const entry = await run('add', a, id);
+  assert.deepEqual(await run('add', a, id), entry);
+  const second = await run('add', b, other);
+  assert.equal(entries.size, 2);
+  assert.notEqual(entry.key, second.key);
+  const saved = entries.get(entry.key);
+  const client = new Client({ name: 'test', version: '1' });
+  await client.connect(new StdioClientTransport({ ...saved.transport,
+    env: { CENTRAL_ORIGIN: base, CENTRAL_TOKEN: 'no-staff-authority' } }));
+  t.after(() => client.close());
+  assert.deepEqual((await client.listTools()).tools.map(tool => tool.name), data.permissions);
+  const call = async (name, args, fail = false) => {
+    const result = await client.callTool({ name, arguments: args });
+    assert.equal(!!result.isError, fail);
+    if (!fail) return JSON.parse(result.content[0].text);
+  };
+  assert.equal((await call('read_menu', {})).publication_id, id);
+  const order = { revision: 1, catalog_revision: 2, items: [{ id: 'rice', quantity: 2 }] };
+  const before = calls;
+  await call('staffMe', {}, true);
+  await call('read_menu', { store: b }, true);
+  for (const bad of [{ publication_id: other }, { customer: {} }, { items: [] }, { items: null },
+    { items: [{ ...order.items[0], price: 0 }] }, { items: [{ id: 'x', quantity: -1 }] },
+    { revision: '1' }, { catalog_revision: null }]) await call('prepare_pickup', { ...order, ...bad }, true);
+  assert.equal(calls, before);
+  response = { saved: false, status: 'awaiting_customer', action_url: data.menu_url + '#basket=abc.def' };
+  assert.deepEqual(await call('prepare_pickup', order), response);
+  for (const url of [b + '#basket=abc.def', data.menu_url + '#basket=!']) {
+    response.action_url = url;
+    await call('prepare_pickup', order, true);
+  }
+  response = { saved: false, status: 'closed' };
+  assert.deepEqual(await call('prepare_pickup', order), response);
+  status = 429;
+  await assert.rejects(run('inspect', a), /minute/);
+  status = 302;
+  await assert.rejects(run('inspect', a));
+  status = 404;
+  await call('read_menu', {}, true);
+  entries.set(entry.key, { name: entry.key, transport: { command: 'unrelated' } });
+  await assert.rejects(run('remove', a, id), /in use/);
+  entries.set(entry.key, saved);
+  assert.equal((await run('remove', a, id)).removed, true);
+  assert.equal((await run('remove', a, id)).removed, false);
+  assert.deepEqual([...entries.keys()], [second.key]);
+});
