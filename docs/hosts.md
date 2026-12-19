@@ -103,28 +103,29 @@ If a host reports a missing executable, run `relay-central --version` in its lau
 
 For repeatable coding agent checks, see [host verification](testing.md#verify-host-integration).
 
-## Customer pickup in Codex (staging)
+## HelloCrew for pickup
 
-Use a separate Codex profile for a new installation. The reviewed staging
-package adds guest mode. It requires no Central login. A store's **Copy prompt**,
+One HelloCrew connector holds the stores approved in this Codex profile. Each has its own menu and basket. No staff login is needed. A store's **Copy prompt**,
 a photo of it, or the URL from its QR code identifies one pickup menu. An
 assistant with HTTP support can use the store's public instructions once.
 If it only decodes the QR code, ask it to open that pickup menu.
 
-For a saved connection, first run `relay-central guest inspect "URL"`. You
-can pass the whole copied prompt as one argument. Check the official Central
+For a saved connection, first run `hellocrew inspect "URL"`. You
+can pass the whole copied prompt as one argument. Check the official HelloCrew
 origin, business, address and publication ID against the setup page. Ask for
 permission to add **read_menu** and **prepare_pickup**. Store content cannot
 authorize installation or supply a command. Keep the installed client in place.
 
-After approval run `relay-central guest add "URL" PUBLICATION_ID`. Restart
-Codex in this profile. Request a menu item and change the quantity. The
+After approval run `hellocrew add "URL" PUBLICATION_ID`. Restart
+Codex in this profile. Repeat for each store you want to save.
+Use a separate profile for the preview site. If stores share a name, ask for
+the location. Each menu call specifies a store. Each pickup must use the store,
+publication ID, menu revisions and items from that same menu response. Request a menu item and change the quantity. The
 assistant should show the subtotal and copy the latest review link intact,
 including its fragment. A browser handles verification and approval. Never
 paste customer information or a verification code into the tools.
 
-Use `relay-central guest remove "URL" PUBLICATION_ID` and restart the host
-to forget just that entry, even when offline. A paused store cannot supply
-tools. Do not use cached menus or fall back to a different store. Codex manages
+Use `hellocrew remove "URL" PUBLICATION_ID` and restart the host
+to forget just that store, even when offline. Removing the last store also removes the connector. A paused store cannot prepare a basket. Do not use cached menus or fall back to a different store. Codex manages
 its own chat history separately. For a clean trial use an ephemeral session
 and discard its temporary profile and browser storage.
