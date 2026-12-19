@@ -5,7 +5,7 @@
   "private": true,
   "type": "module",
   "engines": { "node": ">=22" },
-  "bin": { "relay-central": "./bin/relay-central.js" },
+  "bin": { "hellocrew": "./bin/hellocrew.js", "relay-central": "./bin/relay-central.js" },
   "files": ["bin", "src", "plugins", ".agents/plugins/marketplace.json", ".claude-plugin/marketplace.json", "docs", "README.md"],
   "scripts": {
     "test": "node --test test/*.test.js",

@@ -36,3 +36,9 @@ CENTRAL_CHECKOUT=/path/to/built/relay-central python3 test/claude-plugin.py
 ```
 
 Muse Code needs a trusted workspace to activate the plugin during these tests. The Muse check creates a temporary workspace and trusts it for that run.
+
+With the packed staging client and Codex on PATH, run
+`python3 test/codex-guest.py URL_A URL_B ITEM_ID_IN_A` using two enabled
+synthetic pickup setup URLs. This creates a disposable local profile, checks one HelloCrew connector and both tools in the native host across a restart, rejects mixed store IDs and forgets one store at a time.
+It uses no model turn and submits no order. Test natural prompt and image
+discovery separately with a fresh assistant and the same public artifacts.

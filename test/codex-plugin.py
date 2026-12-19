@@ -13,7 +13,7 @@ import threading
 from host_tenants import TenantCheck
 
 
-def check(cwd, tenants=None):
+def check(cwd, tenants=None, *, name='relay-central', guest=None):
     with subprocess.Popen(["codex", "app-server"], cwd=cwd, stdin=subprocess.PIPE,
                           stdout=subprocess.PIPE, text=True) as codex:
         # Bound an unresponsive plugin or unavailable installation.
@@ -44,7 +44,7 @@ def check(cwd, tenants=None):
                                    "capabilities": {"experimentalApi": True}})
             request("initialized", {}, notify=True)
             thread = request("thread/start", {"cwd": cwd, "ephemeral": True})["thread"]["id"]
-            status = request("mcpServerStatus/list", {"threadId": thread, "serverName": "relay-central"})
+            status = request("mcpServerStatus/list", {"threadId": thread, "serverName": name})
             server, = status["data"]
             def call(tool, arguments):
                 assert tool in server["tools"], f"Relay Central tool {tool} missing"
@@ -54,7 +54,9 @@ def check(cwd, tenants=None):
                 is_error = result.get("isError", False)
                 return (payload if is_error else json.loads(payload)), is_error
 
-            if tenants:
+            if guest:
+                guest(server['tools'], call)
+            elif tenants:
                 for case in tenants.cases:
                     tenants.verify(case, *call(case.tool, case.arguments))
                 tenants.finish()
