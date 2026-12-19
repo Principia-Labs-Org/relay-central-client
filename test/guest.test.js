@@ -1,10 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { guest } from '../src/guest.js';
+
+test('HelloCrew public command presents only guest actions', () => {
+  const cli = arg => spawnSync(process.execPath, ['bin/hellocrew.js', arg], {encoding:'utf8'});
+  assert.match(cli('--help').stdout, /hellocrew add/);
+  assert.equal(cli('login').status, 1);
+});
 
 test('only a single official store URL or prompt is accepted', async () => {
   for (const url of ['invalid', 'http://central.hellocrew.ai', 'https://other.example',
@@ -24,8 +31,8 @@ test('Codex approval pins one publication and only its two credential-free opera
     if (command === 'remove') return entries.delete(key);
     assert.equal(command, 'add');
     assert.equal(separator, '--');
-    assert.ok(!entries.has(key));
-    entries.set(key, { name: key, transport: { command: executable, args } });
+    assert.equal(key, 'hellocrew');
+    entries.set(key, { name: key, enabled: true, transport: { command: executable, args } });
   }
   const server = createServer(async (req, res) => {
     calls++;
@@ -35,7 +42,9 @@ test('Codex approval pins one publication and only its two credential-free opera
     if (req.url.endsWith('/prepare')) {
       let raw = '';
       for await (const chunk of req) raw += chunk;
-      assert.deepEqual(JSON.parse(raw), { ...order, publication_id: id });
+      const { store, ...expected } = order;
+      assert.equal(req.url, '/api/guest/pickup/' + store + '/prepare');
+      assert.deepEqual(JSON.parse(raw), expected);
       return res.end(JSON.stringify(response));
     }
     assert.match(req.url, /^\/api\/guest\/pickup\/(first|second)\/catalog$/);
@@ -57,46 +66,60 @@ test('Codex approval pins one publication and only its two credential-free opera
   const entry = await run('add', a, id);
   assert.deepEqual(await run('add', a, id), entry);
   const second = await run('add', b, other);
-  assert.equal(entries.size, 2);
-  assert.notEqual(entry.key, second.key);
+  assert.equal(entries.size, 1);
+  assert.equal(entry.key, second.key);
+  await assert.rejects(run('add', 'https://try.hellocrew.ai/pickup/third/agent', id), /separate profile/);
+  assert.notEqual(entry.store, second.store);
+  await assert.rejects(run('remove', a, other), /changed/);
+  await assert.rejects(run('add', a, id, b, other), /one store/);
   const saved = entries.get(entry.key);
   const client = new Client({ name: 'test', version: '1' });
   await client.connect(new StdioClientTransport({ ...saved.transport,
     env: { CENTRAL_ORIGIN: base, CENTRAL_TOKEN: 'no-staff-authority' } }));
   t.after(() => client.close());
-  assert.deepEqual((await client.listTools()).tools.map(tool => tool.name), data.permissions);
+  const tools = (await client.listTools()).tools;
+  assert.deepEqual(tools.map(tool => tool.name), data.permissions);
+  assert.deepEqual(tools[0].inputSchema.properties.store.enum, ['first', 'second']);
+  assert.ok(tools[0].description.includes('Market'));
   const call = async (name, args, fail = false) => {
     const result = await client.callTool({ name, arguments: args });
     assert.equal(!!result.isError, fail);
     if (!fail) return JSON.parse(result.content[0].text);
   };
-  assert.equal((await call('read_menu', {})).publication_id, id);
-  const order = { revision: 1, catalog_revision: 2, items: [{ id: 'rice', quantity: 2 }] };
+  await call('read_menu', {}, true);
+  assert.equal((await call('read_menu', { store: 'first' })).publication_id, id);
+  assert.equal((await call('read_menu', { store: 'second' })).publication_id, other);
+  const order = { store: 'first', publication_id: id, revision: 1, catalog_revision: 2, items: [{ id: 'rice', quantity: 2 }] };
   const before = calls;
   await call('staffMe', {}, true);
   await call('read_menu', { store: b }, true);
+  await call('prepare_pickup', { ...order, store: 'second' }, true);
   for (const bad of [{ publication_id: other }, { customer: {} }, { items: [] }, { items: null },
     { items: [{ ...order.items[0], price: 0 }] }, { items: [{ id: 'x', quantity: -1 }] },
     { revision: '1' }, { catalog_revision: null }]) await call('prepare_pickup', { ...order, ...bad }, true);
   assert.equal(calls, before);
   response = { saved: false, status: 'awaiting_customer', action_url: data.menu_url + '#basket=abc.def' };
-  assert.deepEqual(await call('prepare_pickup', order), response);
+  assert.deepEqual(await call('prepare_pickup', order), { ...response, store: 'first' });
   for (const url of [b + '#basket=abc.def', data.menu_url + '#basket=!']) {
     response.action_url = url;
     await call('prepare_pickup', order, true);
   }
   response = { saved: false, status: 'closed' };
-  assert.deepEqual(await call('prepare_pickup', order), response);
+  assert.deepEqual(await call('prepare_pickup', order), { ...response, store: 'first' });
   status = 429;
   await assert.rejects(run('inspect', a), /minute/);
   status = 302;
   await assert.rejects(run('inspect', a));
   status = 404;
-  await call('read_menu', {}, true);
+  await call('read_menu', { store: 'first' }, true);
+  assert.match((await client.listTools()).tools[0].description, /unavailable/);
   entries.set(entry.key, { name: entry.key, transport: { command: 'unrelated' } });
   await assert.rejects(run('remove', a, id), /in use/);
   entries.set(entry.key, saved);
   assert.equal((await run('remove', a, id)).removed, true);
   assert.equal((await run('remove', a, id)).removed, false);
   assert.deepEqual([...entries.keys()], [second.key]);
+  assert.deepEqual(entries.get(second.key).transport.args.slice(2), [b, other]);
+  assert.equal((await run('remove', b, other)).removed, true);
+  assert.equal(entries.size, 0);
 });
