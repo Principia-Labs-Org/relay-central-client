@@ -1,6 +1,6 @@
 # Relay Central client
 
-[HelloCrew for pickup](docs/hosts.md#hellocrew-for-pickup) connects one or more stores in Codex. Use the public `hellocrew` command without an organization login.
+[HelloCrew for pickup](docs/hosts.md#hellocrew-for-pickup) and [HelloCrew for estimates](docs/hosts.md#hellocrew-for-estimates) connect approved locations in Codex. Use the public `hellocrew` command without an organization login.
 
 Use your organization token to configure Relay Central, retrieve records, update the Work Queue and read campaign analytics. The CLI and MCP server discover operation names, arguments and minimum roles from the Central installation you log in to. [Production OpenAPI](https://central.hellocrew.ai/openapi/agent.json)
 
@@ -14,23 +14,23 @@ Choose your app for a copyable setup prompt.
 | Coding agents | [Codex](https://docs.hellocrew.ai/clients/codex/) · [Claude Code](https://docs.hellocrew.ai/clients/claude/) · [Grok Build](https://docs.hellocrew.ai/clients/grok/) · [Muse Code](https://docs.hellocrew.ai/clients/muse/) |
 | Terminal and other MCP hosts | [CLI](https://docs.hellocrew.ai/clients/cli/) · [MCP](https://docs.hellocrew.ai/clients/mcp/) |
 
-For CLI and local MCP setups, use Node.js 22 or newer, Git and a user-writable npm installation. Start in an empty directory you can keep. The following commands install the reviewed v1.1.0 release. Each command must succeed before you continue. Grok Bot needs its own secure connector setup on its shared computer. Personal Muse can use a Custom Connector with a credential restricted to Central. [Host-specific instructions](docs/hosts.md)
+For CLI and local MCP setups, use Node.js 22 or newer, Git and a user-writable npm installation. Start in an empty directory you can keep. The following commands install the reviewed v1.2.0 release. Each command must succeed before you continue. Grok Bot needs its own secure connector setup on its shared computer. Personal Muse can use a Custom Connector with a credential restricted to Central. [Host-specific instructions](docs/hosts.md)
 
 ```sh
 mkdir relay-central-client &&
 cd relay-central-client &&
 git init &&
 git remote add origin https://github.com/Principia-Labs-Org/relay-central-client.git &&
-git fetch --depth 1 origin refs/tags/v1.1.0 &&
+git fetch --depth 1 origin refs/tags/v1.2.0 &&
 git checkout --detach FETCH_HEAD &&
 npm ci --ignore-scripts &&
 npm link --ignore-scripts &&
 relay-central --version
 ```
 
-Check that your host resolves `relay-central` to this checkout and that the version is **1.1.0**. An existing checkout or executable with a different version needs its own clean install.
+Check that your host resolves `relay-central` to this checkout and that the version is **1.2.0**. An existing checkout or executable with a different version needs its own clean install.
 
-For a customer pickup, stop here and use [HelloCrew for pickup](docs/hosts.md#hellocrew-for-pickup). Your assistant can open a store link once without installing this package if it can make HTTP requests.
+For customer requests, stop here and use [HelloCrew for pickup](docs/hosts.md#hellocrew-for-pickup) or [HelloCrew for estimates](docs/hosts.md#hellocrew-for-estimates). Your assistant can open a store link once without installing this package if it can make HTTP requests.
 
 For staff access, sign in to your organization.
 

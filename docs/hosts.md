@@ -129,3 +129,30 @@ Use `hellocrew remove "URL" PUBLICATION_ID` and restart the host
 to forget just that store, even when offline. Removing the last store also removes the connector. A paused store cannot prepare a basket. Do not use cached menus or fall back to a different store. Codex manages
 its own chat history separately. For a clean trial use an ephemeral session
 and discard its temporary profile and browser storage.
+
+## HelloCrew for estimates
+
+Use a business’s estimate QR code, setup URL or exact copied prompt. The
+business needs quote-only intake, a public address, a published organization
+web chat and Customer agents enabled. A pickup QR still opens pickup only.
+Use v1.2.0 or later for estimate drafts. The v1.1.0 tag supports pickup only.
+
+Run `hellocrew inspect "URL"`. Check the business, address and publication
+ID. Ask for approval for **draft_estimate** before running
+`hellocrew add "URL" PUBLICATION_ID`. Restart Codex. A single connector can
+hold both kinds of location. Use the store, address and publication ID from
+one estimate entry. Ask which address if needed. A paused or changed link
+requires a fresh check. Remove the old entry using its original URL and ID
+before approving its replacement.
+
+Draft up to 500 characters about the job without private details. The client
+reads the public destination again. The draft stays in the assistant and
+review link fragment, so keep that link private. Show the draft and the full
+link. Only the customer copies it into the existing chat and chooses whether
+to send it. Verification stays with the chat. The tool cannot submit work,
+set a price, schedule a visit or read a case.
+
+Use `hellocrew remove "URL" PUBLICATION_ID` and restart to forget a location.
+To verify a packed build with two same-name synthetic estimate locations
+and a pickup menu in a disposable Codex profile, run
+`python3 test/codex-guest.py --estimates URL_A URL_B PICKUP_URL`.
