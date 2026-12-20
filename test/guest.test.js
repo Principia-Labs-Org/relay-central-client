@@ -123,3 +123,64 @@ test('Codex approval pins one publication and only its two credential-free opera
   assert.equal((await run('remove', b, other)).removed, true);
   assert.equal(entries.size, 0);
 });
+
+test('estimates pin the location and keep the draft off the network', async t => {
+  const id = randomUUID(), other = randomUUID(), stamp = 'a'.repeat(24);
+  let status = 200, calls = 0, saved;
+  const host = (op, key, _, command, ...args) => {
+    if (op === 'list') return JSON.stringify(saved ? [saved] : []);
+    if (op === 'remove') saved = undefined;
+    else saved = { name: key, enabled: true, transport: { command, args } };
+  };
+  const server = createServer((req, res) => {
+    calls++;
+    assert.equal(req.method, 'GET');
+    assert.equal(req.headers.authorization, undefined);
+    assert.equal(req.headers.cookie, undefined);
+    const slug = req.url.split('/')[4];
+    assert.ok(['east','west'].includes(slug));
+    assert.equal(req.url, '/api/guest/estimate/'+slug+'/'+stamp);
+    res.writeHead(status, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(card(slug)));
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  function card(slug) {
+    const url = 'http://127.0.0.1:'+server.address().port+'/estimate/'+slug+'/'+stamp+'/agent';
+    return { url, name:'Painters', address:slug+' street', web_slug:slug,
+      publication_id:slug==='east' ? id : other, prompt:'Ask Painters at '+slug+' street.\n'+url };
+  }
+  const a = card('east'), b = card('west');
+  const run = (...args) => guest(args,host);
+  assert.deepEqual((await run('inspect',a.prompt)).permissions,['draft_estimate']);
+  await assert.rejects(run('inspect',a.prompt.replace('east street','west street')), /changed/);
+  await assert.rejects(run('add',a.url,other), /changed/);
+  assert.equal(saved,undefined);
+  const first = await run('add',a.url,id);
+  assert.deepEqual(await run('add',a.prompt,id),first);
+  const second = await run('add',b.url,other);
+  const client = new Client({ name:'test',version:'1' });
+  await client.connect(new StdioClientTransport({ ...saved.transport,env:{ CENTRAL_TOKEN:'forbidden' } }));
+  t.after(() => client.close());
+  const tools = (await client.listTools()).tools;
+  assert.deepEqual(tools.map(tool => tool.name),['draft_estimate']);
+  assert.match(tools[0].description,/east street/);
+  const draft = { store:first.store, publication_id:id, address:a.address, draft:'Paint walls & doors?' };
+  const call = (args, name='draft_estimate') => client.callTool({name,arguments:{...draft,...args}});
+  for (const name of ['read_menu','prepare_pickup','submit_request','send','staffMe'])
+    assert.equal((await call({},name)).isError,true);
+  for (const args of [{store:second.store},{publication_id:other},{address:b.address},{draft:' '},
+    {draft:'x'.repeat(501)},{draft:42},{send:true},{price:22},{url:b.url}])
+    assert.equal((await call(args)).isError,true);
+  const count = calls;
+  const result = JSON.parse((await call({})).content[0].text);
+  assert.equal(calls,count+1);
+  assert.equal(result.saved,false);
+  assert.equal(result.status,'draft');
+  assert.equal(result.action_url,a.url+'#draft='+stamp+'.'+encodeURIComponent(draft.draft));
+  status=404;
+  assert.equal((await call({})).isError,true);
+  assert.equal((await run('remove',a.url,id)).removed,true);
+  assert.equal((await run('remove',b.url,other)).removed,true);
+  assert.equal(saved,undefined);
+});

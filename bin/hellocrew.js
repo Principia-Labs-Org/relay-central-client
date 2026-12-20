@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Public menu connections never initialize the staff client.
+// Public guest connections never initialize the staff client.
 import { guest } from '../src/guest.js';
 
 try {
@@ -7,7 +7,7 @@ try {
   if (!args.length || args[0] === '--help') {
     console.log(`HelloCrew · Saved stores for Codex
 
-  hellocrew inspect URL                Check the store and location
+  hellocrew inspect URL                Check the location and available tools
   hellocrew add URL PUBLICATION_ID     Save this store after approval
   hellocrew remove URL PUBLICATION_ID  Forget just this store
 
