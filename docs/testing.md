@@ -4,11 +4,12 @@ Run the following commands from a checkout of the public client repository using
 
 ```sh
 npm ci
+npm audit
 npm test
 python3 test/tty-login.py
 ```
 
-The end-to-end test builds an npm tarball and installs it in a temporary directory. It signs in through the installed CLI and exercises the same 20 organization operations through HTTP and an MCP SDK client connected to the installed stdio server.
+The end-to-end test builds an npm tarball and installs it in a temporary directory. It verifies that the installed CLI includes the reviewed `npm-shrinkwrap.json`. Keep that file current when updating dependencies. The test signs in through the installed CLI and exercises the same 20 organization operations through HTTP and an MCP SDK client connected to the installed stdio server.
 
 For this test, use a checkout of Relay Central with its organization API and test fixtures (commit `92ac5d5` or a compatible revision). Build its debug binary first. The test needs Docker, the PostgreSQL `psql` client and Python 3 with `cryptography` and `jsonschema`.
 
