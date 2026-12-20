@@ -55,14 +55,54 @@ def exercise(workspace, a, b, choice):
     print('Two tools, two isolated stores, menu and corrected pickup, Codex restart and removal passed.')
 
 
+def estimates(workspace, a, b, pickup):
+    from urllib.parse import unquote
+    first, second, menu = [cli('inspect', url) for url in (a,b,pickup)]
+    assert first['name'] == second['name'] and first['address'] != second['address']
+    assert first['publication_id'] != second['publication_id']
+    for location in (first,second,first):
+        assert cli('add',location['url'],location['publication_id'])['permissions'] == ['draft_estimate']
+    def draft(location):
+        return dict(store=location['store'],address=location['address'],
+                    publication_id=location['publication_id'],draft='Paint two doors & a wall?')
+    def verify(tools,call):
+        assert set(tools) == {'draft_estimate'}
+        for location in (first,second):
+            args = draft(location)
+            result, error = call('draft_estimate',args)
+            assert not error and result['saved'] is False and result['status']=='draft'
+            assert result['action_url'].startswith(location['url']+'#draft=')
+            assert unquote(result['action_url'].split('#draft=')[1].split('.',1)[1])==args['draft']
+        for change in (dict(send=True),dict(store=second['store']),dict(address=second['address'])):
+            assert call('draft_estimate',draft(first)|change)[1]
+    check(workspace,name='hellocrew',guest=verify)
+    check(workspace,name='hellocrew',guest=verify)
+    assert cli('remove',a,first['publication_id'])['removed']
+    cli('add',pickup,menu['publication_id'])
+    def mixed(tools,call):
+        assert set(tools) == {'draft_estimate','read_menu','prepare_pickup'}
+        assert call('draft_estimate',draft(first))[1]
+        assert call('read_menu',dict(store=second['store']))[1]
+        assert call('draft_estimate',draft(second)|dict(store=menu['store']))[1]
+        assert not call('draft_estimate',draft(second))[1]
+        assert not call('read_menu',dict(store=menu['store']))[1]
+    check(workspace,name='hellocrew',guest=mixed)
+    assert cli('remove',b,second['publication_id'])['removed']
+    assert cli('remove',pickup,menu['publication_id'])['removed']
+    assert not json.loads(subprocess.check_output(['codex','mcp','list','--json']))
+    print('Same-name estimate locations, mixed pickup, restart, isolation and removal passed.')
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('store_a')
     parser.add_argument('store_b')
-    parser.add_argument('item_id')
+    parser.add_argument('item_or_pickup', help='Pickup item ID, or pickup URL with --estimates')
+    parser.add_argument('--estimates', action='store_true')
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as home:
         path = os.environ['PATH']
         os.environ.clear()
         os.environ.update(HOME=home, CODEX_HOME=home, PATH=path)
-        exercise(home, args.store_a, args.store_b, args.item_id)
+        run = estimates if args.estimates else exercise
+        run(home, args.store_a, args.store_b, args.item_or_pickup)

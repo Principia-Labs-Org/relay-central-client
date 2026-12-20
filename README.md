@@ -1,6 +1,6 @@
 # Relay Central client
 
-[HelloCrew for pickup](docs/hosts.md#hellocrew-for-pickup) connects one or more stores in Codex. Use the public `hellocrew` command without an organization login.
+[HelloCrew for pickup](docs/hosts.md#hellocrew-for-pickup) and [HelloCrew for estimates](docs/hosts.md#hellocrew-for-estimates) connect approved locations in Codex. Use the public `hellocrew` command without an organization login.
 
 Use your organization token to configure Relay Central, retrieve records, update the Work Queue and read campaign analytics. The CLI and MCP server discover operation names, arguments and minimum roles from the Central installation you log in to. [Production OpenAPI](https://central.hellocrew.ai/openapi/agent.json)
 
